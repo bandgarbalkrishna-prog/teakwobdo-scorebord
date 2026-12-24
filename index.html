@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>WT Taekwondo Pro Scoreboard</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+        body { margin: 0; background: #121212; color: #fff; text-align: center; }
+        .top-bar {
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+            background: #1f1f1f; padding: 10px 15px; border-bottom: 2px solid #333; gap: 10px;
+        }
+        .top-bar input, .top-bar select, .top-bar button {
+            padding: 6px 10px; border-radius: 5px; border: 1px solid #444; background: #2c2c2c; color: #fff; font-weight: bold;
+        }
+        .btn-action { background: #007bff !important; border: none !important; cursor: pointer; }
+        .btn-warn { background: #e67e22 !important; color: #000 !important; border: none !important; cursor: pointer; }
+        .btn-danger { background: #dc3545 !important; border: none !important; cursor: pointer; }
+        .btn-success { background: #28a745 !important; border: none !important; cursor: pointer; }
+        .arena {
+            display: grid; grid-template-columns: 1fr 260px 1fr; gap: 10px; padding: 10px;
+            min-height: calc(100vh - 65px);
+        }
+        @media (max-width: 850px) { .arena { grid-template-columns: 1fr; } }
+        .player-panel {
+            border-radius: 12px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .blue-panel { background: linear-gradient(180deg, #003399, #001f66); border: 3px solid #4d88ff; }
+        .red-panel { background: linear-gradient(180deg, #990000, #660000); border: 3px solid #ff4d4d; }
+        .player-header input {
+            width: 90%; text-align: center; font-size: 18px; font-weight: bold;
+            background: rgba(0,0,0,0.4); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+            padding: 6px; border-radius: 6px; margin-bottom: 5px;
+        }
+        .rounds-won { font-size: 20px; color: #ffd700; font-weight: bold; margin: 5px 0; }
+        .score-big { font-size: 120px; font-weight: 900; line-height: 1; margin: 10px 0; text-shadow: 2px 4px 10px rgba(0,0,0,0.6); }
+        .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+        button { cursor: pointer; font-weight: bold; border: none; border-radius: 6px; padding: 10px 5px; font-size: 14px; transition: 0.15s; }
+        button:active { transform: scale(0.95); }
+        .pt-btn { background: rgba(255,255,255,0.9); color: #000; }
+        .pt-minus { background: #333; color: #ff6b6b; border: 1px solid #ff6b6b; }
+        .penalty-area { background: rgba(0,0,0,0.45); padding: 10px; border-radius: 8px; margin-top: 8px; }
+        .pen-val { font-size: 24px; color: #ffcc00; font-weight: bold; }
+        .ivr-box { margin-top: 8px; font-size: 14px; }
+        .center-panel {
+            background: #1c1c1c; border-radius: 12px; padding: 15px; border: 2px solid #444;
+            display: flex; flex-direction: column; justify-content: space-between;
+        }
+        .round-badge { background: #ffd700; color: #000; font-size: 20px; font-weight: 900; padding: 6px; border-radius: 6px; }
+        .timer-box { font-size: 56px; font-weight: 900; font-family: monospace; color: #00ff88; margin: 10px 0; }
+        .kye-shi-box { background: #332200; border: 1px solid #ff9900; padding: 8px; border-radius: 8px; margin: 8px 0; display: none; }
+        .kye-shi-time { font-size: 32px; color: #ff9900; font-weight: bold; font-family: monospace; }
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); justify-content: center; align-items: center; z-index: 999;
+        }
+        .modal-content {
+            background: #fff; color: #000; padding: 25px; border-radius: 10px; max-width: 550px; width: 92%; text-align: left;
+        }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+        th { background: #eee; }
+        @media print {
+            body * { visibility: hidden; }
+            #summaryModal, #summaryModal * { visibility: visible; }
+            #summaryModal { position: absolute; left: 0; top: 0; background: #fff; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="top-bar">
+        <div>
+            Mat: <input type="text" id="matNo" value="Mat 1" style="width: 70px;">
+            Time:
+            <select id="roundDuration" onchange="setRoundTime()">
+                <option value="60">1:00 (Sub-Jr)</option>
+                <option value="90">1:30 (Cadet/Jr)</option>
+                <option value="120" selected>2:00 (Senior)</option>
+            </select>
+            <label style="font-size:13px;"><input type="checkbox" id="ptGapToggle" checked> 15-Pt Gap</label>
+        </div>
+        <div>
+            <button class="btn-warn" onclick="toggleKyeShi()">🩺 Kye-shi (1m)</button>
+            <button onclick="toggleSound()" id="soundBtn">🔊 Sound: ON</button>
+            <button onclick="toggleFullScreen()">⛶ Full Screen</button>
+            <button class="btn-action" onclick="showSummary()">📋 Summary</button>
+            <button class="btn-danger" onclick="resetMatch()">🔄 Reset Match</button>
+        </div>
+    </div>
+
+    <div class="arena">
+        <div class="player-panel blue-panel">
+            <div class="player-header">
+                <input type="text" id="blueName" value="BLUE PLAYER (CHONG)">
+                <div class="rounds-won">Rounds Won: <span id="blueRounds">0</span> / 2</div>
+            </div>
+            <div class="score-big" id="blueScore">0</div>
+            <div>
+                <div class="btn-grid">
+                    <button class="pt-btn" onclick="addScore('blue', 1)">+1 Punch</button>
+                    <button class="pt-btn" onclick="addScore('blue', 2)">+2 Body</button>
+                    <button class="pt-btn" onclick="addScore('blue', 3)">+3 Head</button>
+                    <button class="pt-btn" onclick="addScore('blue', 4)">+4 Turn Body</button>
+                    <button class="pt-btn" onclick="addScore('blue', 6)">+6 Turn Head</button>
+                    <button class="pt-minus" onclick="addScore('blue', -1)">-1 Pt</button>
+                </div>
+                <div class="penalty-area">
+                    <div>Gam-jeom: <span class="pen-val" id="bluePen">0</span> / 5</div>
+                    <div class="btn-grid" style="grid-template-columns: 1fr 1fr;">
+                        <button style="background:#ffc107;color:#000;" onclick="addPenalty('blue', 1)">+1 Penalty (Red +1)</button>
+                        <button style="background:#ff8800;color:#000;" onclick="addPenalty('blue', 2)">Last 10s Passivity (+2)</button>
+                    </div>
+                    <button style="background:#555;color:#fff;width:100%;margin-top:4px;padding:5px;" onclick="undoPenalty('blue')">-1 Undo Penalty</button>
+                </div>
+                <div class="ivr-box">
+                    IVR Card: <strong id="blueIVR">Available (1)</strong>
+                    <button style="padding:3px 8px;margin-left:5px;" onclick="toggleIVR('blue')">Use / Restore</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="center-panel">
+            <div>
+                <div class="round-badge" id="roundLabel">ROUND 1</div>
+                <div class="timer-box" id="timerDisplay">02:00</div>
+                <div style="display:flex; gap:6px; justify-content:center;">
+                    <button class="btn-success" style="flex:1;padding:12px;" id="startPauseBtn" onclick="toggleTimer()">▶ START</button>
+                    <button style="background:#555;color:#fff;padding:12px;" onclick="resetRoundTimer()">↺</button>
+                </div>
+                <button style="width:100%;margin-top:8px;background:#17a2b8;color:#fff;" onclick="startRestTimer()">☕ 1:00 Rest Timer</button>
+            </div>
+            <div class="kye-shi-box" id="kyeShiBox">
+                <div style="font-size:12px;color:#ffcc00;">MEDICAL TIMEOUT (KYE-SHI)</div>
+                <div class="kye-shi-time" id="kyeShiDisplay">01:00</div>
+                <button class="btn-danger" style="padding:4px 10px;font-size:12px;" onclick="toggleKyeShi()">Close Medical</button>
+            </div>
+            <div style="background:#262626;padding:10px;border-radius:8px;">
+                <div style="font-size:13px;color:#aaa;margin-bottom:6px;">End Round / Superiority (SUP)</div>
+                <div style="display:flex;gap:5px;">
+                    <button style="flex:1;background:#0055ff;color:#fff;" onclick="winRound('blue', 'SUP/PTF')">Blue Wins Rd</button>
+                    <button style="flex:1;background:#dd0000;color:#fff;" onclick="winRound('red', 'SUP/PTF')">Red Wins Rd</button>
+                </div>
+                <button style="width:100%;margin-top:6px;background:#444;color:#fff;" onclick="nextRound()">Next Round ➔</button>
+            </div>
+        </div>
+
+        <div class="player-panel red-panel">
+            <div class="player-header">
+                <input type="text" id="redName" value="RED PLAYER (HONG)">
+                <div class="rounds-won">Rounds Won: <span id="redRounds">0</span> / 2</div>
+            </div>
+            <div class="score-big" id="redScore">0</div>
+            <div>
+                <div class="btn-grid">
+                    <button class="pt-btn" onclick="addScore('red', 1)">+1 Punch</button>
+                    <button class="pt-btn" onclick="addScore('red', 2)">+2 Body</button>
+                    <button class="pt-btn" onclick="addScore('red', 3)">+3 Head</button>
+                    <button class="pt-btn" onclick="addScore('red', 4)">+4 Turn Body</button>
+                    <button class="pt-btn" onclick="addScore('red', 6)">+6 Turn Head</button>
+                    <button class="pt-minus" onclick="addScore('red', -1)">-1 Pt</button>
+                </div>
+                <div class="penalty-area">
+                    <div>Gam-jeom: <span class="pen-val" id="redPen">0</span> / 5</div>
+                    <div class="btn-grid" style="grid-template-columns: 1fr 1fr;">
+                        <button style="background:#ffc107;color:#000;" onclick="addPenalty('red', 1)">+1 Penalty (Blue +1)</button>
+                        <button style="background:#ff8800;color:#000;" onclick="addPenalty('red', 2)">Last 10s Passivity (+2)</button>
+                    </div>
+                    <button style="background:#555;color:#fff;width:100%;margin-top:4px;padding:5px;" onclick="undoPenalty('red')">-1 Undo Penalty</button>
+                </div>
+                <div class="ivr-box">
+                    IVR Card: <strong id="redIVR">Available (1)</strong>
+                    <button style="padding:3px 8px;margin-left:5px;" onclick="toggleIVR('red')">Use / Restore</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="summaryModal">
+        <div class="modal-content">
+            <h2 style="margin-top:0;">WT Taekwondo Match Summary</h2>
+            <div id="summaryMeta"></div>
+            <table>
+                <thead>
+                    <tr><th>Round</th><th>Blue Score</th><th>Red Score</th><th>Winner / Method</th></tr>
+                </thead>
+                <tbody id="summaryBody"></tbody>
+            </table>
+            <div class="no-print" style="display:flex;gap:10px;justify-content:flex-end;">
+                <button onclick="window.print()" style="background:#007bff;color:#fff;padding:8px 14px;">Print</button>
+                <button onclick="closeSummary()" style="background:#555;color:#fff;padding:8px 14px;">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let state = {
+            round: 1,
+            blueScore: 0, redScore: 0,
+            bluePen: 0, redPen: 0,
+            blueRounds: 0, redRounds: 0,
+            blueIVR: true, redIVR: true,
+            roundHistory: [],
+            soundOn: true,
+            timeLeft: 120,
+            isRest: false,
+            timerRunning: false,
+            kyeShiLeft: 60,
+            kyeShiRunning: false,
+            roundCompleted: false
+        };
+        let timerInterval = null;
+        let kyeShiInterval = null;
+
+        function playBeep(freq = 880, duration = 250) {
+            if (!state.soundOn) return;
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                osc.connect(ctx.destination);
+                osc.start();
+                setTimeout(() => { osc.stop(); ctx.close(); }, duration);
+            } catch (e) {}
+        }
+
+        function updateUI() {
+            document.getElementById('blueScore').textContent = state.blueScore;
+            document.getElementById('redScore').textContent = state.redScore;
+            document.getElementById('bluePen').textContent = state.bluePen;
+            document.getElementById('redPen').textContent = state.redPen;
+            document.getElementById('blueRounds').textContent = state.blueRounds;
+            document.getElementById('redRounds').textContent = state.redRounds;
+            document.getElementById('blueIVR').textContent = state.blueIVR ? 'Available (1)' : 'Used';
+            document.getElementById('redIVR').textContent = state.redIVR ? 'Available (1)' : 'Used';
+            document.getElementById('roundLabel').textContent = state.isRest ? `REST (RD ${state.round})` : `ROUND ${state.round}`;
+            const mins = String(Math.floor(state.timeLeft / 60)).padStart(2, '0');
+            const secs = String(state.timeLeft % 60).padStart(2, '0');
+            document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+            document.getElementById('startPauseBtn').textContent = state.timerRunning ? '⏸ PAUSE' : '▶ START';
+            document.getElementById('soundBtn').textContent = state.soundOn ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+            const kMins = String(Math.floor(state.kyeShiLeft / 60)).padStart(2, '0');
+            const kSecs = String(state.kyeShiLeft % 60).padStart(2, '0');
+            document.getElementById('kyeShiDisplay').textContent = `${kMins}:${kSecs}`;
+        }
+
+        function addScore(side, pts) {
+            if (side === 'blue') state.blueScore = Math.max(0, state.blueScore + pts);
+            else state.redScore = Math.max(0, state.redScore + pts);
+            checkPointGap();
+            updateUI();
+        }
+
+        function checkPointGap() {
+            if (!document.getElementById('ptGapToggle').checked) return;
+            if (state.blueScore - state.redScore >= 15) winRound('blue', 'PTG (15-Pt Gap)');
+            else if (state.redScore - state.blueScore >= 15) winRound('red', 'PTG (15-Pt Gap)');
+        }
+
+        function addPenalty(side, amt) {
+            if (side === 'blue') {
+                state.bluePen += amt;
+                state.redScore += amt;
+                if (state.bluePen >= 5) { winRound('red', 'PEN (5 Gam-jeom)'); return; }
+            } else {
+                state.redPen += amt;
+                state.blueScore += amt;
+                if (state.redPen >= 5) { winRound('blue', 'PEN (5 Gam-jeom)'); return; }
+            }
+            checkPointGap();
+            updateUI();
+        }
+
+        function undoPenalty(side) {
+            if (side === 'blue' && state.bluePen > 0) {
+                state.bluePen--;
+                state.redScore = Math.max(0, state.redScore - 1);
+            } else if (side === 'red' && state.redPen > 0) {
+                state.redPen--;
+                state.blueScore = Math.max(0, state.blueScore - 1);
+            }
+            updateUI();
+        }
+
+        function toggleIVR(side) {
+            if (side === 'blue') state.blueIVR = !state.blueIVR;
+            else state.redIVR = !state.redIVR;
+            updateUI();
+        }
+
+        function setRoundTime() {
+            state.isRest = false;
+            state.timeLeft = parseInt(document.getElementById('roundDuration').value, 10);
+            updateUI();
+        }
+
+        function toggleTimer() {
+            if (state.timerRunning) {
+                clearInterval(timerInterval);
+                state.timerRunning = false;
+            } else {
+                state.timerRunning = true;
+                timerInterval = setInterval(() => {
+                    if (state.timeLeft > 0) {
+                        state.timeLeft--;
+                        if (state.timeLeft <= 3 && state.timeLeft > 0) playBeep(660, 150);
+                        updateUI();
+                    } else {
+                        clearInterval(timerInterval);
+                        state.timerRunning = false;
+                        playBeep(440, 700);
+                        updateUI();
+                    }
+                }, 1000);
+            }
+            updateUI();
+        }
+
+        function resetRoundTimer() {
+            clearInterval(timerInterval);
+            state.timerRunning = false;
+            state.isRest = false;
+            state.timeLeft = parseInt(document.getElementById('roundDuration').value, 10);
+            updateUI();
+        }
+
+        function startRestTimer() {
+            clearInterval(timerInterval);
+            state.timerRunning = false;
+            state.isRest = true;
+            state.timeLeft = 60;
+            updateUI();
+            toggleTimer();
+        }
+
+        function toggleKyeShi() {
+            const box = document.getElementById('kyeShiBox');
+            if (box.style.display === 'block') {
+                box.style.display = 'none';
+                clearInterval(kyeShiInterval);
+                state.kyeShiRunning = false;
+            } else {
+                box.style.display = 'block';
+                state.kyeShiLeft = 60;
+                state.kyeShiRunning = true;
+                clearInterval(kyeShiInterval);
+                kyeShiInterval = setInterval(() => {
+                    if (state.kyeShiLeft > 0) { state.kyeShiLeft--; updateUI(); }
+                    else { clearInterval(kyeShiInterval); playBeep(520, 600); }
+                }, 1000);
+                updateUI();
+            }
+        }
+
+        function winRound(winner, method) {
+            if (state.roundCompleted) return;
+            state.roundCompleted = true;
+            clearInterval(timerInterval);
+            state.timerRunning = false;
+            playBeep(520, 500);
+            if (winner === 'blue') state.blueRounds++;
+            else state.redRounds++;
+            state.roundHistory.push({
+                round: state.round,
+                blue: state.blueScore,
+                red: state.redScore,
+                winner: winner === 'blue' ? document.getElementById('blueName').value : document.getElementById('redName').value,
+                method
+            });
+            updateUI();
+            if (state.blueRounds >= 2 || state.redRounds >= 2) {
+                showSummary();
+            }
+        }
+
+        function nextRound() {
+            clearInterval(timerInterval);
+            state.timerRunning = false;
+            if (state.blueRounds >= 2 || state.redRounds >= 2) return;
+            state.round++;
+            state.roundCompleted = false;
+            state.blueScore = 0;
+            state.redScore = 0;
+            state.bluePen = 0;
+            state.redPen = 0;
+            state.isRest = false;
+            state.timeLeft = parseInt(document.getElementById('roundDuration').value, 10);
+            updateUI();
+        }
+
+        function resetMatch() {
+            if (!confirm('Reset the entire match?')) return;
+            clearInterval(timerInterval);
+            clearInterval(kyeShiInterval);
+            state.round = 1;
+            state.blueScore = 0; state.redScore = 0;
+            state.bluePen = 0; state.redPen = 0;
+            state.blueRounds = 0; state.redRounds = 0;
+            state.blueIVR = true; state.redIVR = true;
+            state.roundHistory = [];
+            state.roundCompleted = false;
+            state.isRest = false;
+            state.timerRunning = false;
+            state.roundCompleted = false;
+            state.timeLeft = parseInt(document.getElementById('roundDuration').value, 10);
+            document.getElementById('kyeShiBox').style.display = 'none';
+            updateUI();
+        }
+
+        function toggleSound() { state.soundOn = !state.soundOn; updateUI(); }
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+            else document.exitFullscreen?.();
+        }
+
+        function showSummary() {
+            const mat = document.getElementById('matNo').value;
+            const blueName = document.getElementById('blueName').value;
+            const redName = document.getElementById('redName').value;
+            let matchWinner = 'In Progress';
+            if (state.blueRounds >= 2) matchWinner = `${blueName} (BLUE)`;
+            else if (state.redRounds >= 2) matchWinner = `${redName} (RED)`;
+            document.getElementById('summaryMeta').innerHTML =
+                `<strong>${mat}</strong> | ${blueName} (${state.blueRounds}) vs ${redName} (${state.redRounds})<br><strong>Match Winner:</strong> ${matchWinner}`;
+            const tbody = document.getElementById('summaryBody');
+            tbody.innerHTML = '';
+            if (state.roundHistory.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4">No completed rounds recorded yet.</td></tr>`;
+            } else {
+                state.roundHistory.forEach(r => {
+                    tbody.innerHTML += `<tr><td>Rd ${r.round}</td><td>${r.blue}</td><td>${r.red}</td><td>${r.winner} (${r.method})</td></tr>`;
+                });
+            }
+            document.getElementById('summaryModal').style.display = 'flex';
+        }
+
+        function closeSummary() { document.getElementById('summaryModal').style.display = 'none'; }
+
+        updateUI();
+    </script>
+</body>
+</html>
